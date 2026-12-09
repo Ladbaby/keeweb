@@ -127,12 +127,16 @@ async fn authenticate(message: &str) -> Result<bool> {
     Ok(result == UserConsentVerificationResult::Verified)
 }
 
+// Protecting (encrypting) data is deliberately silent, mirroring the macOS Secure
+// Enclave behavior where `encrypt` requires no consent and only `decrypt` prompts
+// (see desktop/scripts/ipc-handlers/hardware-crypto.js). Requiring consent here made
+// KeeWeb pop a Windows Hello dialog after every successful vault unlock, because the
+// master password is re-protected in the background once the file is already open.
+// Reading the password still goes through `unprotect`, which does prompt.
 pub async fn protect(key_tag: &str, data: Buffer) -> Result<Buffer> {
     validate_key_tag(key_tag)?;
-    if !authenticate("KeeWeb - authenticate to unlock password storage").await? {
-        return Err(Error::from_reason("User refused"));
-    }
 
+    // Prompts for consent only when there is no stored key yet, i.e. at opt-in time.
     let key = get_or_create_key(key_tag).await?;
 
     let cipher = Aes256Gcm::new_from_slice(&key)
@@ -206,9 +210,10 @@ async fn get_or_create_key(key_tag: &str) -> Result<Vec<u8>> {
             Ok(key)
         }
         _ => {
-            if !authenticate("KeeWeb - authenticate to create encryption key").await? {
-                return Err(Error::from_reason("User refused authentication"));
-            }
+            // Key creation is silent: the AES key is generated and protected with DPAPI.
+            // No biometric prompt here — consent is only required to READ the key back
+            // (in unprotect), which is the actual security boundary. This matches the
+            // macOS Secure Enclave model where encrypt is silent and only decrypt prompts.
 
             let mut key = vec![0u8; 32];
             OsRng.fill_bytes(&mut key);

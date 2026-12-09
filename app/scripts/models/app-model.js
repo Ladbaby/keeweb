@@ -1362,7 +1362,8 @@ class AppModel {
     }
 
     saveEncryptedPassword(file, params) {
-        if (!this.settings.deviceOwnerAuth || params.encryptedPassword) {
+        // `params` is omitted when a file is opened without an open dialog (e.g. xml import)
+        if (!this.settings.deviceOwnerAuth || !params || params.encryptedPassword) {
             return;
         }
         NativeModules.deviceEncrypt(params.password)

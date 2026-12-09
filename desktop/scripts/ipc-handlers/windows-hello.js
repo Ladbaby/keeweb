@@ -24,7 +24,8 @@ ipcMain.handle('windowsHelloDecrypt', async (e, value, salt, message) => {
     assertMainFrame(e);
     const wh = reqNative('windows-hello');
     const data = readXoredValue({ data: value, salt });
-    const res = await wh.unprotect(keyTag, data, message);
+    // Argument order must match `unprotect(key_tag, message, data)` in native/windows-hello/src/lib.rs
+    const res = await wh.unprotect(keyTag, message, data);
     data.fill(0);
     return makeXoredValue(res);
 });
