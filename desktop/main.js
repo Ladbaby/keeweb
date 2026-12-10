@@ -824,7 +824,7 @@ function getAppMainRoot() {
     if (isDev) {
         return __dirname;
     } else {
-        return require.main.filename;
+        return require.main.path;
     }
 }
 
